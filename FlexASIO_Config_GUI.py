@@ -407,8 +407,8 @@ class FlexASIOGUI:
         self.root = root
         self.root.title("FlexASIO Config")
         self.root.configure(bg=BG)
-        self.root.geometry("1000x1300")
-        self.root.minsize(920, 1100)
+        self.root.geometry("1240x1680")
+        self.root.minsize(1240, 1680)
 
         self.host_apis = []
         self.devices = []
@@ -435,6 +435,8 @@ class FlexASIOGUI:
             "TScale", background=PANEL, troughcolor=FIELD,
             bordercolor=PANEL_EDGE, lightcolor=PANEL, darkcolor=PANEL,
         )
+        style.layout("Horizontal.Buffer.TScale",
+                     style.layout("Horizontal.TScale"))
         style.configure(
             "Buffer.TScale", background=PANEL, troughcolor="#4a5da6",
             bordercolor=CYAN, lightcolor=PANEL, darkcolor=PANEL,
@@ -600,6 +602,7 @@ class FlexASIOGUI:
             lb_frame, bg=FIELD, fg=FG, selectbackground=accent,
             selectforeground="#081018", highlightthickness=0, relief="flat",
             font=(FONT, 9), height=21, activestyle="none",
+            exportselection=False,
         )
         vsb = ttk.Scrollbar(lb_frame, orient="vertical", command=listbox.yview)
         listbox.config(yscrollcommand=vsb.set)
