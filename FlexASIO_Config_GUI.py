@@ -407,8 +407,7 @@ class FlexASIOGUI:
         self.root = root
         self.root.title("FlexASIO Config")
         self.root.configure(bg=BG)
-        self.root.geometry("1240x1680")
-        self.root.minsize(1240, 1680)
+        self.root.minsize(920, 700)
 
         self.host_apis = []
         self.devices = []
@@ -416,6 +415,7 @@ class FlexASIOGUI:
         self._build_style()
         self._build_ui()
         self.rescan()
+        self._fit_window()
 
     # -- styling ------------------------------------------------------------
     def _build_style(self):
@@ -601,7 +601,7 @@ class FlexASIOGUI:
         listbox = tk.Listbox(
             lb_frame, bg=FIELD, fg=FG, selectbackground=accent,
             selectforeground="#081018", highlightthickness=0, relief="flat",
-            font=(FONT, 9), height=21, activestyle="none",
+            font=(FONT, 9), height=10, activestyle="none",
             exportselection=False,
         )
         vsb = ttk.Scrollbar(lb_frame, orient="vertical", command=listbox.yview)
@@ -731,6 +731,8 @@ class FlexASIOGUI:
         lb.insert("end", "(disabled)")
         for d in devs:
             lb.insert("end", d["name"])
+        # Cap at 10 devices; shrink to fit when fewer (the +1 is "(disabled)").
+        lb.config(height=min(10, len(devs)) + 1)
         # Restore previous selection if still present.
         if current:
             items = lb.get(0, "end")
@@ -771,6 +773,14 @@ class FlexASIOGUI:
     def on_backend_change(self, *_):
         self._populate_device_boxes()
         self.update_preview()
+        self._fit_window()
+
+    def _fit_window(self):
+        self.root.update_idletasks()
+        self.root.geometry(
+            "%dx%d" % (self.root.winfo_reqwidth() + 20,
+                       self.root.winfo_reqheight() + 20)
+        )
 
     # -- config read/write --------------------------------------------------
     def _read_section(self, s):
