@@ -471,12 +471,6 @@ class FlexASIOGUI:
             "Buffer.TScale", background=AMBER, troughcolor="#4a5da6",
             bordercolor=CYAN, lightcolor=AMBER, darkcolor=AMBER,
         )
-        style.layout("Horizontal.Latency.TScale",
-                     style.layout("Horizontal.TScale"))
-        style.configure(
-            "Latency.TScale", background=PURPLE, troughcolor="#4a5da6",
-            bordercolor=PURPLE, lightcolor=PURPLE, darkcolor=PURPLE,
-        )
         style.configure(
             "TCheckbutton", background=PANEL, foreground=FG,
             font=(FONT, 9),
@@ -572,7 +566,7 @@ class FlexASIOGUI:
         prev_body.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
         self.preview = tk.Text(
-            prev_body, height=12, width=96, bg=FIELD, fg="#dbe4f5",
+            prev_body, height=14, width=96, bg=FIELD, fg="#dbe4f5",
             relief="flat", bd=0, font=(MONO, 10), wrap="none", padx=14,
             pady=10, insertbackground=FG, highlightthickness=0,
         )
@@ -673,9 +667,10 @@ class FlexASIOGUI:
         lat_slider = DetentSlider(
             body, LATENCY_DETENTS, LATENCY_LABELS,
             initial_index=0, on_change=self.update_preview,
-            style="Latency.TScale",
+            length=380, style="Buffer.TScale",
         )
-        lat_slider.pack(fill="x")
+        lat_slider.pack(anchor="w")
+        lat_slider.label.config(font=(FONT, 11, "bold"), foreground=AMBER)
 
         # WASAPI flags (toggle buttons with a clear ON/OFF state).
         excl_var = tk.BooleanVar(value=False)
