@@ -293,11 +293,12 @@ class Segmented(ttk.Frame):
         cur = self.var.get()
         for v, b in self.buttons.items():
             if v == cur:
-                b.config(bg=self.accent, fg="#081018",
+                b.config(text="\u25cf " + v, bg=self.accent, fg="#081018",
                          activebackground=self.accent,
                          activeforeground="#081018")
             else:
-                b.config(bg=PANEL, fg=FG, activebackground=PANEL_EDGE,
+                b.config(text="\u25cb " + v, bg=FIELD, fg=MUTED,
+                         activebackground=PANEL_EDGE,
                          activeforeground=FG)
 
 
