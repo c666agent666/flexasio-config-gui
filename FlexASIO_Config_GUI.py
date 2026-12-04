@@ -57,15 +57,15 @@ except ImportError:  # pragma: no cover
 # Palette
 # ---------------------------------------------------------------------------
 
-BG = "#1a213f"          # app background: deep navy-indigo
+BG = "#141a33"          # app background: deep navy-indigo
 BG_GRAD_1 = "#27335f"   # header gradient top
 BG_GRAD_2 = "#3a4a8a"   # header gradient mid
 BG_GRAD_3 = "#5a4fb8"   # header gradient bottom (violet)
-PANEL = "#3a4678"       # box background: lighter indigo
-PANEL_HI = "#46548f"    # box gradient top (lighter)
-PANEL_LO = "#2f3961"    # box gradient bottom (darker)
+PANEL = "#46538c"       # content card: mid-light indigo
+PANEL_HI = "#5a68a8"    # box gradient top (lighter)
+PANEL_LO = "#2f3a63"    # box gradient bottom (darker)
 PANEL_EDGE = "#6678c0"  # visible panel edge
-FIELD = "#242e54"       # input well / listbox / preview bg
+FIELD = "#1f2746"       # input well / listbox / preview bg
 FG = "#ffffff"          # pure white text
 MUTED = "#c3cdec"       # light slate secondary text
 CYAN = "#2ad4f0"        # input accent
@@ -611,11 +611,11 @@ class FlexASIOGUI:
             "<Configure>",
             lambda e, c=canvas, a=accent: self._repaint_panel_gradient(c, a),
         )
-        canvas.create_text(16, 22, anchor="w", text=title, fill=FG,
+        canvas.create_text(16, 16, anchor="w", text=title, fill=FG,
                            font=(font_fam, font_sz, "bold"))
         body = ttk.Frame(canvas, style="Panel.TFrame")
-        body.place(x=16, y=48, relwidth=1.0, width=-32,
-                   relheight=1.0, height=-56)
+        body.place(x=16, y=32, relwidth=1.0, width=-32,
+                   relheight=1.0, height=-40)
         self._boxes.append((canvas, body))
         return canvas, body
 
@@ -639,14 +639,14 @@ class FlexASIOGUI:
             band_h = int(h / steps) + 1
             canvas.create_rectangle(0, y, w, y + band_h, fill=color,
                                     outline="", tags="grad")
-        canvas.create_line(16, 40, w - 16, 40, fill=accent, width=2,
+        canvas.create_line(16, 28, w - 16, 28, fill=accent, width=2,
                            tags="grad")
         canvas.tag_lower("grad")
 
     def _size_gradient_box(self, canvas, body):
         body.update_idletasks()
         canvas.config(width=body.winfo_reqwidth() + 32,
-                      height=body.winfo_reqheight() + 56)
+                      height=body.winfo_reqheight() + 40)
 
     def _configure_preview_tags(self):
         self.preview.tag_configure("section", foreground=PURPLE,
