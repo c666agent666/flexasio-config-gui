@@ -57,13 +57,13 @@ except ImportError:  # pragma: no cover
 # Palette
 # ---------------------------------------------------------------------------
 
-BG = "#263158"          # medium indigo window background
-BG_GRAD_1 = "#2e3d6e"   # header gradient start
-BG_GRAD_2 = "#4a5da6"   # header gradient mid (vivid indigo)
-BG_GRAD_3 = "#6a4fb0"   # header gradient end (violet)
-PANEL = "#33437a"       # section panel surface
+BG = "#1a213f"          # app background: deep navy-indigo
+BG_GRAD_1 = "#27335f"   # header gradient top
+BG_GRAD_2 = "#3a4a8a"   # header gradient mid
+BG_GRAD_3 = "#5a4fb8"   # header gradient bottom (violet)
+PANEL = "#3a4678"       # box background: lighter indigo
 PANEL_EDGE = "#6678c0"  # visible panel edge
-FIELD = "#232d52"       # input well / listbox / preview bg
+FIELD = "#242e54"       # input well / listbox / preview bg
 FG = "#ffffff"          # pure white text
 MUTED = "#c3cdec"       # light slate secondary text
 CYAN = "#2ad4f0"        # input accent
@@ -244,9 +244,21 @@ def _hex_to_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def _draw_gradient(canvas, x1, y1, x2, y2, c1, c2, steps=80):
+def _draw_gradient(canvas, x1, y1, x2, y2, c1, c2, steps=80, vertical=False):
     r1, g1, b1 = _hex_to_rgb(c1)
     r2, g2, b2 = _hex_to_rgb(c2)
+    if vertical:
+        length = max(1, y2 - y1)
+        for i in range(steps):
+            t = i / (steps - 1)
+            r = int(r1 + (r2 - r1) * t)
+            g = int(g1 + (g2 - g1) * t)
+            b = int(b1 + (b2 - b1) * t)
+            color = "#%02x%02x%02x" % (r, g, b)
+            y = y1 + int(length * i / steps)
+            h = int(length / steps) + 1
+            canvas.create_rectangle(x1, y, x2, y + h, fill=color, outline="")
+        return
     width = max(1, x2 - x1)
     for i in range(steps):
         t = i / (steps - 1)
@@ -267,8 +279,8 @@ class Segmented(ttk.Frame):
     """A row of toggle buttons; exactly one is active. Backs a StringVar."""
 
     def __init__(self, parent, values, var, on_change=None, accent=CYAN,
-                 style="panel"):
-        super().__init__(parent)
+                 frame_style="TFrame"):
+        super().__init__(parent, style=frame_style)
         self.var = var
         self.on_change = on_change
         self.accent = accent
@@ -311,8 +323,9 @@ class DetentSlider(ttk.Frame):
     min/max (e.g. 0 ms latency) is easy."""
 
     def __init__(self, parent, detents, labels, initial_index=0,
-                 on_change=None, length=None, style=None):
-        super().__init__(parent)
+                 on_change=None, length=None, style=None,
+                 frame_style="TFrame", label_style="TLabel"):
+        super().__init__(parent, style=frame_style)
         self.detents = detents
         self.labels = labels
         self.on_change = on_change
@@ -336,7 +349,7 @@ class DetentSlider(ttk.Frame):
             self.scale.pack(side="left", fill="x", expand=True, pady=8)
         self.label = ttk.Label(
             self, text=labels[initial_index], width=16, anchor="e",
-            font=(FONT, 9, "bold"),
+            font=(FONT, 9, "bold"), style=label_style,
         )
         if length:
             self.label.pack(side="left", padx=(12, 0), pady=8)
@@ -580,9 +593,8 @@ class FlexASIOGUI:
 
     def _paint_header(self, width):
         self.header.delete("all")
-        mid = int(width * 0.55)
-        _draw_gradient(self.header, 0, 0, mid, 78, BG_GRAD_1, BG_GRAD_2)
-        _draw_gradient(self.header, mid, 0, width, 78, BG_GRAD_2, BG_GRAD_3)
+        _draw_gradient(self.header, 0, 0, width, 78, BG_GRAD_1, BG_GRAD_3,
+                       vertical=True)
         self.header.create_line(0, 76, width, 76, fill=CYAN, width=2)
         self.header.create_text(26, 30, anchor="w", text="FLEXASIO  CONFIG",
                                 fill=FG, font=(FONT, 21, "bold"))
@@ -592,7 +604,7 @@ class FlexASIOGUI:
                                 fill=MUTED, font=(FONT, 9))
 
     def _paint_section_strip(self, parent, title, accent, font_fam, font_sz):
-        strip = tk.Canvas(parent, height=30, highlightthickness=0)
+        strip = tk.Canvas(parent, height=40, highlightthickness=0)
         strip.pack(fill="x", padx=8, pady=(8, 0))
         strip.bind(
             "<Configure>",
@@ -602,8 +614,9 @@ class FlexASIOGUI:
 
     def _fill_strip(self, canvas, width, title, accent, font_fam, font_sz):
         canvas.delete("all")
-        _draw_gradient(canvas, 0, 0, width, 30, accent, PANEL, steps=60)
-        canvas.create_text(14, 15, anchor="w", text=title, fill=FG,
+        _draw_gradient(canvas, 0, 0, width, 40, accent, PANEL, steps=60,
+                       vertical=True)
+        canvas.create_text(14, 20, anchor="w", text=title, fill=FG,
                            font=(font_fam, font_sz, "bold"))
 
     def _configure_preview_tags(self):
@@ -649,6 +662,7 @@ class FlexASIOGUI:
         ch_seg = Segmented(
             body, ["auto"] + [str(v) for v in CHANNEL_DETENTS[1:]],
             ch_var, on_change=self.update_preview, accent=accent,
+            frame_style="Panel.TFrame",
         )
         ch_seg.pack(anchor="w", pady=(2, 0))
 
@@ -658,7 +672,8 @@ class FlexASIOGUI:
         )
         st_var = tk.StringVar(value="Float32")
         st_seg = Segmented(body, SAMPLE_TYPES, st_var,
-                           on_change=self.update_preview, accent=accent)
+                           on_change=self.update_preview, accent=accent,
+                           frame_style="Panel.TFrame")
         st_seg.pack(anchor="w", pady=(2, 0))
 
         # Latency slider
@@ -669,6 +684,7 @@ class FlexASIOGUI:
             body, LATENCY_DETENTS, LATENCY_LABELS,
             initial_index=0, on_change=self.update_preview,
             length=380, style="Buffer.TScale",
+            frame_style="Panel.TFrame", label_style="Panel.TLabel",
         )
         lat_slider.pack(anchor="w")
         lat_slider.label.config(font=(FONT, 11, "bold"), foreground=AMBER)
