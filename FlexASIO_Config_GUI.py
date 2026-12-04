@@ -402,6 +402,36 @@ class DetentSlider(ttk.Frame):
         self._set_index(idx)
 
 
+class Toggle(tk.Button):
+    """A single boolean toggle: filled accent + filled dot = ON, dim = OFF."""
+
+    def __init__(self, parent, text, var, on_change=None, accent=CYAN):
+        super().__init__(parent, relief="flat", bd=0, padx=10, pady=4,
+                         font=(FONT, 9), cursor="hand2", highlightthickness=0,
+                         command=self._toggle)
+        self.base_text = text
+        self.var = var
+        self.on_change = on_change
+        self.accent = accent
+        self.var.trace_add("write", lambda *a: self._refresh())
+        self._refresh()
+
+    def _toggle(self):
+        self.var.set(not self.var.get())
+        if self.on_change:
+            self.on_change()
+
+    def _refresh(self):
+        on = bool(self.var.get())
+        self.config(
+            text=("\u25cf " if on else "\u25cb ") + self.base_text,
+            bg=self.accent if on else PANEL,
+            fg="#081018" if on else FG,
+            activebackground=self.accent if on else PANEL_EDGE,
+            activeforeground="#081018" if on else FG,
+        )
+
+
 class FlexASIOGUI:
     def __init__(self, root):
         self.root = root
@@ -438,8 +468,14 @@ class FlexASIOGUI:
         style.layout("Horizontal.Buffer.TScale",
                      style.layout("Horizontal.TScale"))
         style.configure(
-            "Buffer.TScale", background=PANEL, troughcolor="#4a5da6",
-            bordercolor=CYAN, lightcolor=PANEL, darkcolor=PANEL,
+            "Buffer.TScale", background=AMBER, troughcolor="#4a5da6",
+            bordercolor=CYAN, lightcolor=AMBER, darkcolor=AMBER,
+        )
+        style.layout("Horizontal.Latency.TScale",
+                     style.layout("Horizontal.TScale"))
+        style.configure(
+            "Latency.TScale", background=PURPLE, troughcolor="#4a5da6",
+            bordercolor=PURPLE, lightcolor=PURPLE, darkcolor=PURPLE,
         )
         style.configure(
             "TCheckbutton", background=PANEL, foreground=FG,
@@ -527,7 +563,8 @@ class FlexASIOGUI:
 
         # Preview
         prev_frame = ttk.Frame(self.root, style="Panel.TFrame")
-        prev_frame.pack(fill="both", expand=True, padx=16, pady=(8, 8))
+        prev_frame.pack(anchor="center", fill="y", expand=True, padx=16,
+                        pady=(8, 8))
         self._paint_section_strip(prev_frame, "PREVIEW  ·  FlexASIO.toml",
                                   PURPLE, MONO, 10)
 
@@ -535,15 +572,15 @@ class FlexASIOGUI:
         prev_body.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
         self.preview = tk.Text(
-            prev_body, height=12, bg=FIELD, fg="#dbe4f5", relief="flat",
-            bd=0, font=(MONO, 10), wrap="none", padx=14, pady=10,
-            insertbackground=FG, highlightthickness=0,
+            prev_body, height=12, width=96, bg=FIELD, fg="#dbe4f5",
+            relief="flat", bd=0, font=(MONO, 10), wrap="none", padx=14,
+            pady=10, insertbackground=FG, highlightthickness=0,
         )
-        prev_sb = ttk.Scrollbar(prev_body, orient="vertical",
-                                command=self.preview.yview)
-        self.preview.config(yscrollcommand=prev_sb.set)
+        self.preview_sb = ttk.Scrollbar(prev_body, orient="vertical",
+                                        command=self.preview.yview)
+        self.preview.config(yscrollcommand=self.preview_sb.set)
         self.preview.pack(side="left", fill="both", expand=True)
-        prev_sb.pack(side="right", fill="y")
+        self.preview_sb.pack(side="right", fill="y")
         self._configure_preview_tags()
 
     def _paint_header(self, width):
@@ -609,16 +646,16 @@ class FlexASIOGUI:
         listbox.pack(side="left", fill="both", expand=True)
         vsb.pack(side="right", fill="y")
 
-        # Channels slider
+        # Channels (buttons, not a slider)
         ttk.Label(body, text="Channels", style="Panel.TLabel").pack(
             anchor="w"
         )
-        ch_slider = DetentSlider(
-            body, CHANNEL_DETENTS,
-            ["auto"] + [str(v) for v in CHANNEL_DETENTS[1:]],
-            initial_index=0, on_change=self.update_preview,
+        ch_var = tk.StringVar(value="auto")
+        ch_seg = Segmented(
+            body, ["auto"] + [str(v) for v in CHANNEL_DETENTS[1:]],
+            ch_var, on_change=self.update_preview, accent=accent,
         )
-        ch_slider.pack(fill="x")
+        ch_seg.pack(anchor="w", pady=(2, 0))
 
         # Sample type segmented buttons
         ttk.Label(body, text="Sample type", style="Panel.TLabel").pack(
@@ -636,32 +673,33 @@ class FlexASIOGUI:
         lat_slider = DetentSlider(
             body, LATENCY_DETENTS, LATENCY_LABELS,
             initial_index=0, on_change=self.update_preview,
+            style="Latency.TScale",
         )
         lat_slider.pack(fill="x")
 
-        # WASAPI flags (single row to keep the panel compact)
+        # WASAPI flags (toggle buttons with a clear ON/OFF state).
         excl_var = tk.BooleanVar(value=False)
         conv_var = tk.BooleanVar(value=True)
         expl_var = tk.BooleanVar(value=False)
         chk = ttk.Frame(body, style="Panel.TFrame")
         chk.pack(anchor="w", pady=(8, 0))
-        ttk.Checkbutton(chk, text="Exclusive", variable=excl_var).pack(
-            side="left"
-        )
-        ttk.Checkbutton(chk, text="Auto-convert", variable=conv_var).pack(
-            side="left", padx=(12, 0)
-        )
-        ttk.Checkbutton(chk, text="Explicit sample format",
-                        variable=expl_var).pack(side="left", padx=(12, 0))
+        Toggle(chk, "Exclusive", excl_var, on_change=self.update_preview,
+               accent=accent).pack(side="left")
+        Toggle(chk, "Auto-convert", conv_var, on_change=self.update_preview,
+               accent=accent).pack(side="left", padx=(8, 0))
+        Toggle(chk, "Explicit sample format", expl_var,
+               on_change=self.update_preview, accent=accent).pack(
+            side="left", padx=(8, 0))
 
         # Wire live preview updates.
         listbox.bind("<<ListboxSelect>>", self.update_preview)
-        for var in (st_var, excl_var, conv_var, expl_var):
+        for var in (st_var, ch_var, excl_var, conv_var, expl_var):
             var.trace_add("write", self.update_preview)
 
         return {
             "listbox": listbox,
-            "ch_slider": ch_slider,
+            "scrollbar": vsb,
+            "ch_var": ch_var,
             "st_var": st_var,
             "st_seg": st_seg,
             "lat_slider": lat_slider,
@@ -722,8 +760,10 @@ class FlexASIOGUI:
 
         self._fill_listbox(self.input_section["listbox"],
                            in_devs, default_key=None)
+        self._toggle_listbox_scrollbar(self.input_section)
         self._fill_listbox(self.output_section["listbox"],
                            out_devs, default_key="is_default_out")
+        self._toggle_listbox_scrollbar(self.output_section)
 
     def _fill_listbox(self, lb, devs, default_key=None):
         current = self._selected_name(lb)
@@ -747,6 +787,14 @@ class FlexASIOGUI:
                 return
         lb.selection_clear(0, "end")
         lb.selection_set(0)
+
+    def _toggle_listbox_scrollbar(self, section):
+        lb = section["listbox"]
+        vsb = section["scrollbar"]
+        if lb.size() <= int(lb.cget("height")):
+            vsb.pack_forget()
+        else:
+            vsb.pack(side="right", fill="y")
 
     def _selected_name(self, lb):
         sel = lb.curselection()
@@ -789,7 +837,8 @@ class FlexASIOGUI:
             name = ""
         return {
             "device": name or "",
-            "channels": s["ch_slider"].value,
+            "channels": (None if s["ch_var"].get() == "auto"
+                         else int(s["ch_var"].get())),
             "sample_type": s["st_var"].get(),
             "latency": s["lat_slider"].value,
             "exclusive": s["excl_var"].get(),
@@ -831,6 +880,14 @@ class FlexASIOGUI:
     def update_preview(self, *_):
         cfg = self._collect()
         self._insert_highlighted(build_toml(cfg))
+        self._toggle_preview_scrollbar()
+
+    def _toggle_preview_scrollbar(self):
+        lines = int(self.preview.index("end-1c").split(".")[0])
+        if lines <= int(self.preview.cget("height")):
+            self.preview_sb.pack_forget()
+        else:
+            self.preview_sb.pack(side="right", fill="y")
 
     def save_config(self):
         cfg = self._collect()
@@ -901,10 +958,10 @@ class FlexASIOGUI:
             if key == "device":
                 self._select_device(s["listbox"], val)
             elif key == "channels":
-                try:
-                    s["ch_slider"].set_by_value(int(val))
-                except ValueError:
-                    pass
+                s["ch_var"].set(
+                    val if val in ("2", "4", "6", "8", "16", "32")
+                    else "auto"
+                )
             elif key == "sampleType":
                 s["st_var"].set(val)
             elif key == "suggestedLatencySeconds":
