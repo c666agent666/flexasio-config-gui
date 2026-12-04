@@ -62,6 +62,8 @@ BG_GRAD_1 = "#27335f"   # header gradient top
 BG_GRAD_2 = "#3a4a8a"   # header gradient mid
 BG_GRAD_3 = "#5a4fb8"   # header gradient bottom (violet)
 PANEL = "#3a4678"       # box background: lighter indigo
+PANEL_HI = "#46548f"    # box gradient top (lighter)
+PANEL_LO = "#2f3961"    # box gradient bottom (darker)
 PANEL_EDGE = "#6678c0"  # visible panel edge
 FIELD = "#242e54"       # input well / listbox / preview bg
 FG = "#ffffff"          # pure white text
@@ -455,6 +457,7 @@ class FlexASIOGUI:
 
         self.host_apis = []
         self.devices = []
+        self._boxes = []
 
         self._build_style()
         self._build_ui()
@@ -570,14 +573,10 @@ class FlexASIOGUI:
         self.output_section = self._build_section(cols, "OUTPUT", GREEN, 1)
 
         # Preview
-        prev_frame = ttk.Frame(self.root, style="Panel.TFrame")
+        prev_frame, prev_body = self._gradient_box(
+            self.root, "PREVIEW  ·  FlexASIO.toml", PURPLE, MONO, 10)
         prev_frame.pack(anchor="center", fill="y", expand=True, padx=16,
                         pady=(8, 8))
-        self._paint_section_strip(prev_frame, "PREVIEW  ·  FlexASIO.toml",
-                                  PURPLE, MONO, 10)
-
-        prev_body = ttk.Frame(prev_frame, style="Panel.TFrame")
-        prev_body.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
         self.preview = tk.Text(
             prev_body, height=14, width=96, bg=FIELD, fg="#dbe4f5",
@@ -590,6 +589,7 @@ class FlexASIOGUI:
         self.preview.pack(side="left", fill="both", expand=True)
         self.preview_sb.pack(side="right", fill="y")
         self._configure_preview_tags()
+        self._size_gradient_box(prev_frame, prev_body)
 
     def _paint_header(self, width):
         self.header.delete("all")
@@ -603,21 +603,50 @@ class FlexASIOGUI:
                                      + CONFIG_PATH,
                                 fill=MUTED, font=(FONT, 9))
 
-    def _paint_section_strip(self, parent, title, accent, font_fam, font_sz):
-        strip = tk.Canvas(parent, height=40, highlightthickness=0)
-        strip.pack(fill="x", padx=8, pady=(8, 0))
-        strip.bind(
+    def _gradient_box(self, parent, title, accent, font_fam, font_sz):
+        """A box with a full top-down gradient background, a title drawn on
+        the gradient, and an inset content frame returned for packing."""
+        canvas = tk.Canvas(parent, highlightthickness=0, bd=0, bg=PANEL)
+        canvas.bind(
             "<Configure>",
-            lambda e, c=strip, t=title, a=accent, f=font_fam, s=font_sz:
-            self._fill_strip(c, e.width, t, a, f, s),
+            lambda e, c=canvas, a=accent: self._repaint_panel_gradient(c, a),
         )
-
-    def _fill_strip(self, canvas, width, title, accent, font_fam, font_sz):
-        canvas.delete("all")
-        _draw_gradient(canvas, 0, 0, width, 40, accent, PANEL, steps=60,
-                       vertical=True)
-        canvas.create_text(14, 20, anchor="w", text=title, fill=FG,
+        canvas.create_text(16, 22, anchor="w", text=title, fill=FG,
                            font=(font_fam, font_sz, "bold"))
+        body = ttk.Frame(canvas, style="Panel.TFrame")
+        body.place(x=16, y=48, relwidth=1.0, width=-32,
+                   relheight=1.0, height=-56)
+        self._boxes.append((canvas, body))
+        return canvas, body
+
+    def _repaint_panel_gradient(self, canvas, accent):
+        w = canvas.winfo_width()
+        h = canvas.winfo_height()
+        if w <= 1 or h <= 1:
+            return
+        canvas.delete("grad")
+        r1, g1, b1 = _hex_to_rgb(PANEL_HI)
+        r2, g2, b2 = _hex_to_rgb(PANEL_LO)
+        steps = 60
+        for i in range(steps):
+            t = i / (steps - 1)
+            color = "#%02x%02x%02x" % (
+                int(r1 + (r2 - r1) * t),
+                int(g1 + (g2 - g1) * t),
+                int(b1 + (b2 - b1) * t),
+            )
+            y = int(h * i / steps)
+            band_h = int(h / steps) + 1
+            canvas.create_rectangle(0, y, w, y + band_h, fill=color,
+                                    outline="", tags="grad")
+        canvas.create_line(16, 40, w - 16, 40, fill=accent, width=2,
+                           tags="grad")
+        canvas.tag_lower("grad")
+
+    def _size_gradient_box(self, canvas, body):
+        body.update_idletasks()
+        canvas.config(width=body.winfo_reqwidth() + 32,
+                      height=body.winfo_reqheight() + 56)
 
     def _configure_preview_tags(self):
         self.preview.tag_configure("section", foreground=PURPLE,
@@ -628,14 +657,9 @@ class FlexASIOGUI:
         self.preview.tag_configure("number", foreground=AMBER)
 
     def _build_section(self, parent, title, accent, column):
-        panel = ttk.Frame(parent, style="Panel.TFrame")
+        panel, body = self._gradient_box(parent, title, accent, FONT, 12)
         panel.grid(row=0, column=column, sticky="nsew",
                    padx=(0, 6) if column == 0 else 0)
-
-        self._paint_section_strip(panel, title, accent, FONT, 12)
-
-        body = ttk.Frame(panel, style="Panel.TFrame")
-        body.pack(fill="x", padx=12, pady=8)
 
         # Device listbox
         ttk.Label(body, text="Device", style="Panel.TLabel").pack(
@@ -707,6 +731,8 @@ class FlexASIOGUI:
         listbox.bind("<<ListboxSelect>>", self.update_preview)
         for var in (st_var, ch_var, excl_var, conv_var, expl_var):
             var.trace_add("write", self.update_preview)
+
+        self._size_gradient_box(panel, body)
 
         return {
             "listbox": listbox,
@@ -836,6 +862,8 @@ class FlexASIOGUI:
         self._fit_window()
 
     def _fit_window(self):
+        for canvas, body in self._boxes:
+            self._size_gradient_box(canvas, body)
         self.root.update_idletasks()
         self.root.geometry(
             "%dx%d" % (self.root.winfo_reqwidth() + 20,
