@@ -310,7 +310,7 @@ class DetentSlider(ttk.Frame):
     min/max (e.g. 0 ms latency) is easy."""
 
     def __init__(self, parent, detents, labels, initial_index=0,
-                 on_change=None):
+                 on_change=None, length=None, style=None):
         super().__init__(parent)
         self.detents = detents
         self.labels = labels
@@ -319,18 +319,28 @@ class DetentSlider(ttk.Frame):
         self.value = detents[initial_index]
         self._syncing = False
 
-        self.scale = ttk.Scale(
-            self, from_=0, to=self.n - 1,
-            value=initial_index, command=self._drag,
-        )
+        scale_kw = {"from_": 0, "to": self.n - 1,
+                    "value": initial_index, "command": self._drag}
+        if length:
+            scale_kw["length"] = length
+        if style:
+            scale_kw["style"] = style
+        self.scale = ttk.Scale(self, **scale_kw)
         # Extra vertical padding widens the click target above/below the
         # track so you don't need to hit the handle exactly.
-        self.scale.pack(side="left", fill="x", expand=True, pady=8)
+        if length:
+            # Fixed-length slider: don't span the width; label sits beside it.
+            self.scale.pack(side="left", pady=8)
+        else:
+            self.scale.pack(side="left", fill="x", expand=True, pady=8)
         self.label = ttk.Label(
             self, text=labels[initial_index], width=16, anchor="e",
             font=(FONT, 9, "bold"),
         )
-        self.label.pack(side="right", padx=(8, 0))
+        if length:
+            self.label.pack(side="left", padx=(12, 0), pady=8)
+        else:
+            self.label.pack(side="right", padx=(8, 0))
 
         # Bigger hit area: clicks/drags on the padding (this frame) and on
         # the track itself both jump the handle to the nearest detent.
@@ -397,8 +407,8 @@ class FlexASIOGUI:
         self.root = root
         self.root.title("FlexASIO Config")
         self.root.configure(bg=BG)
-        self.root.geometry("1000x1120")
-        self.root.minsize(900, 980)
+        self.root.geometry("1000x1300")
+        self.root.minsize(920, 1100)
 
         self.host_apis = []
         self.devices = []
@@ -424,6 +434,10 @@ class FlexASIOGUI:
         style.configure(
             "TScale", background=PANEL, troughcolor=FIELD,
             bordercolor=PANEL_EDGE, lightcolor=PANEL, darkcolor=PANEL,
+        )
+        style.configure(
+            "Buffer.TScale", background=PANEL, troughcolor="#4a5da6",
+            bordercolor=CYAN, lightcolor=PANEL, darkcolor=PANEL,
         )
         style.configure(
             "TCheckbutton", background=PANEL, foreground=FG,
@@ -473,10 +487,11 @@ class FlexASIOGUI:
         )
         self.backend_seg.pack(anchor="w", pady=(4, 0))
 
-        # Buffer size slider (global)
+        # Buffer size slider (global) — fixed width, high visibility.
         buffer_row = ttk.Frame(self.root, style="TFrame")
         buffer_row.pack(fill="x", padx=16, pady=6)
-        ttk.Label(buffer_row, text="Buffer", style="TLabel").pack(
+        ttk.Label(buffer_row, text="Buffer", style="TLabel",
+                  font=(FONT, 10, "bold"), foreground=AMBER).pack(
             side="left"
         )
         self.buffer_slider = DetentSlider(
@@ -484,9 +499,11 @@ class FlexASIOGUI:
             ["%d samples" % v for v in BUFFER_DETENTS],
             initial_index=BUFFER_DETENTS.index(480),
             on_change=self.update_preview,
+            length=380, style="Buffer.TScale",
         )
-        self.buffer_slider.pack(side="left", fill="x", expand=True,
-                                padx=(14, 0))
+        self.buffer_slider.pack(side="left", padx=(14, 0))
+        self.buffer_slider.label.config(font=(FONT, 11, "bold"),
+                                        foreground=AMBER)
 
         # Action buttons
         btns = ttk.Frame(self.root, style="TFrame")
@@ -582,7 +599,7 @@ class FlexASIOGUI:
         listbox = tk.Listbox(
             lb_frame, bg=FIELD, fg=FG, selectbackground=accent,
             selectforeground="#081018", highlightthickness=0, relief="flat",
-            font=(FONT, 9), height=3, activestyle="none",
+            font=(FONT, 9), height=20, activestyle="none",
         )
         vsb = ttk.Scrollbar(lb_frame, orient="vertical", command=listbox.yview)
         listbox.config(yscrollcommand=vsb.set)
