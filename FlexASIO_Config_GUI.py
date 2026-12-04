@@ -599,7 +599,7 @@ class FlexASIOGUI:
         listbox = tk.Listbox(
             lb_frame, bg=FIELD, fg=FG, selectbackground=accent,
             selectforeground="#081018", highlightthickness=0, relief="flat",
-            font=(FONT, 9), height=20, activestyle="none",
+            font=(FONT, 9), height=21, activestyle="none",
         )
         vsb = ttk.Scrollbar(lb_frame, orient="vertical", command=listbox.yview)
         listbox.config(yscrollcommand=vsb.set)
